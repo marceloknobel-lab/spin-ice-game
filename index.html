@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spin Ice</title>
+<style>
+:root{--bg:#eef1f8;--card:#fff;--ink:#172033;--mute:#8791a8;--line:#cbd3e4;--up:#2563eb;--dn:#e11d63;--warn:#f59e0b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b0f1a;--card:#141b2d;--ink:#e8edf8;--mute:#8490ab;--line:#2c3652;--up:#38bdf8;--dn:#fb4f8b;--warn:#fbbf24}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;justify-content:center;padding:14px}
+main{width:100%;max-width:760px}
+h1{margin:0 0 10px;font-weight:800;letter-spacing:.18em;font-size:1.3rem}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.on{background:var(--up);border-color:var(--up);color:#fff}
+#board{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+svg{display:block;width:100%;height:68vh;touch-action:manipulation}
+#over{position:absolute;inset:0;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0009;color:#fff;text-align:center;padding:20px;font-size:1.3rem}
+#info{font-weight:600}
+#help{color:var(--mute);font-size:.9rem}
+.cap{fill:var(--line);opacity:.35}
+.hit{fill:transparent;cursor:pointer}
+.defect{fill:var(--warn);filter:drop-shadow(0 0 10px var(--warn))}
+</style>
+</head>
+<body>
+<main>
+<h1>SPIN ICE</h1>
+<div class="bar" id="modes">
+  <button data-m="fases">Fases: reparo</button>
+  <button data-m="queda">Queda</button>
+  <button data-m="duelo">Duelo</button>
+</div>
+<div class="bar">
+  <select id="lat">
+    <option value="kagome">Kagome (hexágonos)</option>
+    <option value="square">Quadrada</option>
+    <option value="tri">Triangular</option>
+    <option value="shakti">Shakti</option>
+  </select>
+  <select id="size">
+    <option value="3">Tamanho 3</option><option value="4">Tamanho 4</option>
+    <option value="5">Tamanho 5</option><option value="6">Tamanho 6</option>
+    <option value="7">Tamanho 7</option>
+  </select>
+  <select id="foe">
+    <option value="cpu">Contra o computador</option>
+    <option value="two">Dois jogadores</option>
+  </select>
+  <button id="restart">Reiniciar</button>
+</div>
+<div class="bar" id="info"></div>
+<div id="board"><svg id="svg"></svg><div id="over"></div></div>
+<div class="bar" id="pad" style="margin-top:10px;justify-content:center">
+  <button data-a="left">◀</button><button data-a="flip">⇄ Inverter</button>
+  <button data-a="right">▶</button><button data-a="drop">▼ Soltar</button>
+  <button data-a="pause">Pausa</button>
+</div>
+<div class="bar"><button id="hint">Dica</button></div>
+<p id="help"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+let mode='fases',G,phase=1,score=0,wins=[0,0];
+
+/* ---------- redes ---------- */
+function build(type,n){
+  const V=[],E=[],ids={},seen={};
+  const v=(x,y,want)=>{const k=Math.round(x)+','+Math.round(y);
+    if(!(k in ids)){ids[k]=V.length;V.push({x,y,want,adj:[]})}return ids[k]};
+  const e=(a,b)=>{const k=Math.min(a,b)+'-'+Math.max(a,b);if(seen[k])return;seen[k]=1;
+    const A=V[a],B=V[b];
+    if(B.x<A.x-1||(Math.abs(A.x-B.x)<=1&&B.y<A.y))[a,b]=[b,a];
+    V[a].adj.push(E.length);V[b].adj.push(E.length);E.push({a,b})};
+  const R=100,h=R*Math.sqrt(3)/2;
+  if(type==='kagome'){
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+      const cx=2*h*(c+(r%2)/2),cy=1.5*R*r;
+      const p=[0,1,2,3,4,5].map(k=>{const t=Math.PI/6+k*Math.PI/3;
+        return v(cx+R*Math.cos(t),cy+R*Math.sin(t),3)});
+      p.forEach((a,i)=>e(a,p[(i+1)%6]));
+    }
+  }else if(type==='square'){
+    const p=(i,j)=>v(i*R,j*R,4);
+    for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
+      if(i<n)e(p(i,j),p(i+1,j));if(j<n)e(p(i,j),p(i,j+1));}
+  }else if(type==='tri'){
+    const p=(r,c)=>v(c*R+(r%2)*R/2,r*h,6);
+    for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){
+      if(c<n)e(p(r,c),p(r,c+1));
+      if(r<n){e(p(r,c),p(r+1,c));
+        const d=r%2?c+1:c-1;if(d>=0&&d<=n)e(p(r,c),p(r+1,d));}
+    }
+  }else{
+    const m=Math.max(2,n-1),p=(i,j)=>v(i*90,j*90,i%2&&j%2?2:(i%2||j%2?3:4));
+    for(let a=0;a<=2*m;a+=2)for(let b=0;b<2*m;b++){e(p(a,b),p(a,b+1));e(p(b,a),p(b+1,a));}
+    for(let i=0;i<m;i++)for(let j=0;j<m;j++){
+      const x=2*i+1,y=2*j+1,c=p(x,y);
+      if((i+j)%2===0){e(p(x-1,y),c);e(c,p(x+1,y));}else{e(p(x,y-1),c);e(c,p(x,y+1));}
+    }
+  }
+  /* plaquetas: percorre o grafo plano */
+  const other=(i,u)=>E[i].a===u?E[i].b:E[i].a;
+  const ang=(u,i)=>{const w=V[other(i,u)];return Math.atan2(w.y-V[u].y,w.x-V[u].x)};
+  V.forEach((p,u)=>p.adj.sort((i,j)=>ang(u,i)-ang(u,j)));
+  const used=new Set(),F=[];
+  E.forEach((ed,i0)=>[ed.a,ed.b].forEach(u0=>{
+    let u=u0,i=i0,area=0;const f=[];
+    while(!used.has(i+':'+u)){
+      used.add(i+':'+u);const w=other(i,u);
+      f.push([i,E[i].a===u?1:-1]);area+=V[u].x*V[w].y-V[w].x*V[u].y;
+      const L=V[w].adj;i=L[(L.indexOf(i)-1+L.length)%L.length];u=w;
+    }
+    if(f.length)F.push({f,area:Math.abs(area)});
+  }));
+  F.sort((a,b)=>b.area-a.area);F.shift();
+  return {V,E,F:F.map(o=>o.f),s:E.map(()=>0)};
+}
+
+/* ---------- regras do gelo ---------- */
+function state(u){
+  let net=0,empty=0;
+  for(const i of G.V[u].adj){const s=G.s[i];if(!s)empty++;else net+=G.E[i].b===u?s:-s;}
+  return {net,empty};
+}
+function defect(u){
+  const p=G.V[u];if(p.adj.length!==p.want)return false; /* bordas são livres */
+  const {net,empty}=state(u);return Math.abs(net)-empty>p.want%2;
+}
+const defects=()=>G.V.map((_,u)=>u).filter(defect);
+
+/* configuração válida sorteada (circuito de Euler) */
+function fillValid(){
+  const N=G.V.length,adj=Array.from({length:N+1},()=>[]),links=[];
+  const link=(a,b,e)=>{adj[a].push(links.length);adj[b].push(links.length);links.push({a,b,e})};
+  G.E.forEach((ed,i)=>link(ed.a,ed.b,i));
+  G.V.forEach((p,u)=>{if(p.adj.length%2)link(u,N,-1)});
+  adj.forEach(shuffle);const used=[];
+  for(let start=N;start>=0;start--){
+    const st=[start];
+    while(st.length){
+      const u=st[st.length-1];
+      while(adj[u].length&&used[adj[u][adj[u].length-1]])adj[u].pop();
+      if(!adj[u].length){st.pop();continue}
+      const l=adj[u].pop();used[l]=true;const {a,b,e}=links[l];
+      if(e>=0)G.s[e]=a===u?1:-1;
+      st.push(a===u?b:a);
+    }
+  }
+}
+
+/* ---------- partidas ---------- */
+function newGame(){
+  const type=$('lat').value;let n=+$('size').value;
+  if(mode!=='duelo')n=Math.min(7,n+Math.floor((phase-1)/2));
+  G=build(type,n);G.over=false;G.moves=0;$('over').style.display='none';
+  if(mode==='fases'){
+    fillValid();G.sol=[...G.s];
+    const inner=G.E.map((_,i)=>i).filter(i=>[G.E[i].a,G.E[i].b].some(u=>G.V[u].adj.length===G.V[u].want));
+    G.par=Math.min(2+phase,inner.length);
+    do{G.s=[...G.sol];shuffle(inner).slice(0,G.par).forEach(i=>G.s[i]*=-1)}while(!defects().length);
+  }
+  if(mode==='queda'){
+    const cols={};
+    G.E.forEach((ed,i)=>{const x=Math.round((G.V[ed.a].x+G.V[ed.b].x)/2);(cols[x]=cols[x]||[]).push(i)});
+    G.cols=Object.keys(cols).sort((a,b)=>a-b).map(x=>({x:+x,list:cols[x].sort((i,j)=>mid(j).y-mid(i).y)}));
+    G.col=Math.floor(G.cols.length/2);G.rings=0;G.goal=2+phase;G.charges=3;G.paused=false;spawn();
+  }
+  if(mode==='duelo'){G.player=0;G.busy=false;}
+  draw();
+}
+function end(text,label,fn){
+  G.over=true;const o=$('over');o.innerHTML='<div>'+text+'</div>';
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;o.append(b);o.style.display='flex';
+}
+
+/* queda */
+const target=c=>G.cols[c].list.find(i=>!G.s[i]);
+function spawn(){
+  G.t=0;G.dir=rnd(2)?1:-1;
+  if(target(G.col)===undefined)move(1);
+}
+function move(d){
+  for(let k=1;k<=G.cols.length;k++){
+    const c=((G.col+d*k)%G.cols.length+G.cols.length)%G.cols.length;
+    if(target(c)!==undefined){G.col=c;return}
+  }
+}
+function clearFaces(){
+  const full=G.F.filter(f=>f.every(([i])=>G.s[i]&&!defect(G.E[i].a)&&!defect(G.E[i].b)));
+  const out=new Set();
+  full.forEach(f=>{
+    const vortex=f.every(([i,d])=>G.s[i]*d===G.s[f[0][0]]*f[0][1]);
+    score+=(vortex?300:100)*phase;if(vortex)G.charges++;G.rings++;
+    f.forEach(([i])=>out.add(i));
+  });
+  out.forEach(i=>G.s[i]=0);
+}
+function settle(){
+  clearFaces();
+  if(G.rings>=G.goal)end('Fase '+phase+' concluída!','Próxima fase',()=>{phase++;newGame()});
+  else if(defects().length>=5)end('Monopolos demais!<br>'+score+' pontos','Jogar de novo',reset);
+  else if(G.s.every(s=>s))end('Rede cheia!<br>'+score+' pontos','Jogar de novo',reset);
+}
+function drop(){
+  const i=target(G.col);if(i===undefined)return;
+  G.s[i]=G.dir;settle();if(!G.over)spawn();draw();
+}
+
+/* duelo */
+function safe(i,d){
+  G.s[i]=d;const ok=!defect(G.E[i].a)&&!defect(G.E[i].b);G.s[i]=0;return ok;
+}
+function safeMoves(){
+  const m=[];G.s.forEach((s,i)=>{if(!s)for(const d of[1,-1])if(safe(i,d))m.push([i,d])});return m;
+}
+const names=()=>['Azul',$('foe').value==='cpu'?'Computador':'Vermelho'];
+function play(i,d){
+  G.s[i]=d;
+  if(defects().length){
+    wins[1-G.player]++;end(names()[G.player]+' criou um monopolo!<br>Vitória: '+names()[1-G.player],'Nova partida',newGame);
+  }else if(G.s.every(s=>s))end('Empate: o gelo está completo!','Nova partida',newGame);
+  else{
+    G.player=1-G.player;
+    if(G.player===1&&$('foe').value==='cpu'){
+      G.busy=true;const game=G;
+      setTimeout(()=>{if(game!==G)return;G.busy=false;cpu()},600);
+    }
+  }
+  draw();
+}
+function cpu(){
+  let best,low=Infinity;
+  for(const [i,d] of shuffle(safeMoves())){
+    G.s[i]=d;const n=safeMoves().length+Math.random()*3;G.s[i]=0;
+    if(n<low){low=n;best=[i,d]}
+  }
+  if(!best){const i=G.s.indexOf(0);best=[i,safe(i,1)?-1:1];}
+  play(...best);
+}
+
+/* ---------- desenho ---------- */
+function mid(i){const a=G.V[G.E[i].a],b=G.V[G.E[i].b];
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI,
+    len:Math.hypot(b.x-a.x,b.y-a.y)};}
+function island(len,s,extra=''){
+  const w=len*.72,fill=s?`style="fill:var(--${s>0?'up':'dn'})"`:'class="cap"';
+  const arrow=s?`<path d="M${-13*s} -8L${15*s} 0L${-13*s} 8Z" fill="#fff"/>`:'';
+  return `<g ${extra}><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="12" ${fill}/>${arrow}</g>`;
+}
+function draw(){
+  const xs=G.V.map(p=>p.x),ys=G.V.map(p=>p.y);
+  G.top=Math.min(...ys)-110;
+  const x0=Math.min(...xs)-60;
+  $('svg').setAttribute('viewBox',`${x0} ${G.top} ${Math.max(...xs)-x0+60} ${Math.max(...ys)-G.top+60}`);
+  let out='';
+  G.E.forEach((_,i)=>{const m=mid(i);
+    out+=`<g transform="translate(${m.x} ${m.y}) rotate(${m.ang})">${island(m.len,G.s[i])}
+      <rect class="hit" data-e="${i}" x="${-m.len*.4}" y="-20" width="${m.len*.8}" height="40"/></g>`;});
+  G.V.forEach((p,u)=>{
+    if(defect(u)){const q=state(u).net;
+      out+=`<circle class="defect" cx="${p.x}" cy="${p.y}" r="17"/><text x="${p.x}" y="${p.y+8}" text-anchor="middle" font-size="24" font-weight="800">${q>0?'+':'−'}</text>`;}
+    else out+=`<circle cx="${p.x}" cy="${p.y}" r="7" style="fill:var(--mute)"/>`;
+  });
+  if(mode==='queda'&&!G.over){
+    const i=target(G.col);
+    if(i!==undefined){const m=mid(i),ok=safe(i,G.dir);
+      out+=`<g transform="translate(${m.x} ${m.y}) rotate(${m.ang})" opacity=".45" pointer-events="none">${island(m.len,G.dir)}
+        <rect x="${-m.len*.42}" y="-18" width="${m.len*.84}" height="36" rx="18" fill="none" stroke-width="4" style="stroke:var(--${ok?'ink':'warn'})"/></g>
+        <g id="piece" pointer-events="none">${island(m.len,G.dir,`transform="rotate(${m.ang})"`)}</g>`;}
+  }
+  $('svg').innerHTML=out;place();hud();
+}
+function place(){
+  const p=$('piece');if(!p)return;
+  const m=mid(target(G.col)),y0=G.top+40;
+  p.setAttribute('transform',`translate(${m.x} ${y0+(m.y-y0)*G.t})`);
+}
+function hud(){
+  const d=defects().length;
+  $('info').textContent=mode==='fases'?`Fase ${phase} · Monopolos: ${d} · Jogadas: ${G.moves} (meta ${G.par})`
+    :mode==='queda'?`Fase ${phase} · ${score} pts · Anéis ${G.rings}/${G.goal} · Monopolos ${d}/5 · Inversões ${G.charges}`
+    :`Vez: ${names()[G.player]} · Placar ${wins[0]} × ${wins[1]}`;
+  $('help').textContent={
+    fases:'Clique nas nanoilhas para inverter o spin até eliminar todos os monopolos.',
+    queda:'Setas: mover e inverter. Espaço: soltar. P: pausa. Plaquetas completas e sem monopolos desaparecem; um vórtice vale o triplo e dá uma inversão. Clique numa ilha preenchida para gastar uma inversão.',
+    duelo:'Clique numa ilha vazia, do lado para onde a seta deve apontar. Quem criar um monopolo perde.'}[mode];
+  $('pad').style.display=mode==='queda'?'flex':'none';
+  $('hint').style.display=mode==='fases'?'':'none';
+  $('foe').style.display=mode==='duelo'?'':'none';
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+}
+
+/* ---------- controles ---------- */
+function flip(i){
+  G.s[i]*=-1;G.moves++;
+  if(!defects().length){
+    draw();end(`Gelo restaurado em ${G.moves} jogadas!`,'Próxima fase',()=>{phase++;newGame()});
+  }else draw();
+}
+$('svg').onclick=ev=>{
+  if(G.over)return;
+  const i=ev.target.dataset.e===undefined?null:+ev.target.dataset.e;
+  const pt=new DOMPoint(ev.clientX,ev.clientY).matrixTransform($('svg').getScreenCTM().inverse());
+  if(mode==='fases'){if(i!==null)flip(i);}
+  else if(mode==='duelo'){
+    if(i===null||G.s[i]||G.busy)return;
+    const m=mid(i),r=m.ang*Math.PI/180;
+    play(i,(pt.x-m.x)*Math.cos(r)+(pt.y-m.y)*Math.sin(r)>=0?1:-1);
+  }else{
+    if(G.paused)return;
+    if(i!==null&&G.s[i]){
+      if(!G.charges)return;
+      G.charges--;G.s[i]*=-1;settle();
+      if(!G.over&&target(G.col)===undefined)move(1);
+    }else{
+      let best=G.col,dist=Infinity;
+      G.cols.forEach((c,k)=>{const d=Math.abs(c.x-pt.x);if(d<dist&&target(k)!==undefined){dist=d;best=k}});
+      G.col=best;
+    }
+    draw();
+  }
+};
+function act(a){
+  if(mode!=='queda'||G.over)return;
+  if(a==='pause'){G.paused=!G.paused;return}
+  if(G.paused)return;
+  if(a==='left')move(-1);
+  if(a==='right')move(1);
+  if(a==='flip')G.dir*=-1;
+  if(a==='drop')return drop();
+  draw();
+}
+document.onkeydown=ev=>{
+  const a={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'flip',ArrowDown:'down',' ':'drop',p:'pause'}[ev.key];
+  if(!a||mode!=='queda')return;
+  ev.preventDefault();
+  if(a==='down'){if(!G.over&&!G.paused)G.t=Math.min(1,G.t+.12);}else act(a);
+};
+$('pad').onclick=ev=>{if(ev.target.dataset.a){act(ev.target.dataset.a);ev.target.blur()}};
+$('hint').onclick=()=>{
+  if(G.over)return;
+  const wrong=G.s.map((_,i)=>i).filter(i=>G.s[i]!==G.sol[i]);
+  if(wrong.length){G.moves++;flip(wrong[rnd(wrong.length)])}
+};
+function reset(){phase=1;score=0;newGame()}
+$('modes').onclick=ev=>{if(ev.target.dataset.m){mode=ev.target.dataset.m;reset()}};
+['lat','size','foe'].forEach(id=>$(id).onchange=()=>{$(id).blur();reset()});
+$('restart').onclick=reset;
+
+let last=0;
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(mode==='queda'&&!G.over&&!G.paused){
+    G.t+=dt/Math.max(2,8-phase*.6);
+    if(G.t>=1)drop();else place();
+  }
+  requestAnimationFrame(loop);
+}
+reset();requestAnimationFrame(loop);
+</script>
+<style>
+dialog{max-width:520px;width:92%;border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--card);color:var(--ink);line-height:1.5}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:1.2rem}
+#gain{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:2.2rem;font-weight:800;color:var(--up);pointer-events:none;opacity:0}
+</style>
+<dialog id="tut">
+  <div id="tutText"></div>
+  <div class="bar" style="justify-content:space-between;margin:14px 0 0">
+    <button id="tutBack">Voltar</button><span id="tutNum"></span><button id="tutNext">Avançar</button>
+  </div>
+</dialog>
+<div id="gain"></div>
+<script>
+/* ---------- pontos por peça ---------- */
+const dropBase=drop;
+drop=function(){
+  const i=target(G.col);if(i===undefined)return;
+  const ends=[G.E[i].a,G.E[i].b],before=ends.map(defect);
+  G.s[i]=G.dir;
+  let pts=0;
+  if(ends.every((u,k)=>before[k]||!defect(u))){   /* não criou monopolo */
+    pts=10*phase;
+    ends.forEach(u=>{
+      if(G.V[u].adj.length===G.V[u].want&&!state(u).empty&&!defect(u))pts+=20*phase;
+    });
+  }
+  G.s[i]=0;score+=pts;
+  if(pts){
+    $('gain').textContent='+'+pts;
+    $('gain').animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-60px)'}],800);
+  }
+  dropBase();
+};
+
+/* ---------- tutorial ---------- */
+const pages=[
+`<h2>O que é gelo de spin artificial?</h2>
+<p>É uma rede de ilhas magnéticas alongadas, com centenas de nanômetros, fabricadas por litografia. Por causa da forma, cada ilha se comporta como um pequeno ímã que só aponta em um de dois sentidos ao longo do seu eixo: a seta do jogo.</p>
+<p>O nome vem do gelo de água e de cristais magnéticos (os "gelos de spin"), em que regras locais parecidas permitem um número enorme de arranjos.</p>`,
+`<h2>As regras do gelo</h2>
+<p>Em cada vértice, as setas que entram e saem devem ficar o mais equilibradas possível:</p>
+<p><b>Kagome:</b> 2 entram e 1 sai, ou o contrário.<br>
+<b>Quadrada:</b> 2 entram e 2 saem.<br>
+<b>Triangular:</b> 3 entram e 3 saem.<br>
+<b>Shakti:</b> a mesma ideia, com 2, 3 ou 4 ilhas por vértice.</p>
+<p>Quando a regra é violada, surge um <b>monopolo</b> (círculo amarelo, + ou −): um acúmulo de "carga magnética". Os vértices incompletos da borda são livres.</p>`,
+`<h2>Fases e Duelo</h2>
+<p><b>Fases:</b> a rede começa com alguns spins invertidos. Clique nas ilhas até eliminar todos os monopolos, de preferência dentro da meta de jogadas.</p>
+<p><b>Duelo:</b> cada jogador coloca uma seta, clicando na ilha do lado para onde ela deve apontar. Quem criar um monopolo perde.</p>`,
+`<h2>Queda</h2>
+<p>Escolha a coluna (◀ ▶), o sentido (⇄) e solte (▼).</p>
+<p><b>Pontos</b> (multiplicados pelo número da fase):<br>
+peça sem criar monopolo: 10<br>
+vértice completado corretamente: +20<br>
+plaqueta completa: 100<br>
+vórtice (setas girando em círculo): 300 e uma inversão extra</p>
+<p>Plaquetas completas e sem monopolos desaparecem. Com 5 monopolos, o jogo acaba.</p>`];
+let page=0,wasPaused=false;
+function showPage(){
+  $('tutText').innerHTML=pages[page];
+  $('tutNum').textContent=(page+1)+' / '+pages.length;
+  $('tutBack').disabled=!page;
+  $('tutNext').textContent=page===pages.length-1?'Jogar':'Avançar';
+}
+function openTutorial(){page=0;showPage();wasPaused=G.paused;G.paused=true;$('tut').showModal();}
+$('tutBack').onclick=()=>{page--;showPage()};
+$('tutNext').onclick=()=>{if(page<pages.length-1){page++;showPage()}else $('tut').close()};
+$('tut').onclose=()=>{G.paused=wasPaused};
+const how=document.createElement('button');
+how.textContent='? Como jogar';how.onclick=()=>{how.blur();openTutorial()};
+$('modes').append(how);
+try{if(!localStorage.getItem('spinice-tut')){openTutorial();localStorage.setItem('spinice-tut','1')}}
+catch(e){openTutorial()}
+</script>
+</body>
+</html>
