@@ -1,7 +1,7 @@
 # spin-ice-game
 
 Game based on the spin-ice rules on artificial magnetic lattices, created by Marcelo Knobel.
-Play it at: https://YOUR-USERNAME.github.io/spin-ice/
+Play it at: https://marceloknobel-lab.github.io/spin-ice-game/
 
 The game interface is in Portuguese.
 
