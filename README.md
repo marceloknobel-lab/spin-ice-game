@@ -12,7 +12,8 @@ The game interface is in Portuguese.
 - **Duelo (duel):** take turns placing spins, against a friend or the
   computer. Whoever creates a monopole loses.
 
-In the easy setting, forbidden charges are highlighted in yellow. In the
+In the easy setting, forbidden charges appear as blue (positive) and red
+(negative) clouds, and Dirac strings can be shown in the repair mode. In the
 hard setting, you have to find them yourself.
 
 ## The physics
