@@ -437,5 +437,67 @@ $('modes').append(how);
 try{if(!localStorage.getItem('spinice-tut')){openTutorial();localStorage.setItem('spinice-tut','1')}}
 catch(e){openTutorial()}
 </script>
+<style>
+:root{--isl:#475169;--arrow:#fff;--warn:#facc15}
+@media(prefers-color-scheme:dark){:root{--isl:#c5cee0;--arrow:#141b2d;--warn:#facc15}}
+</style>
+<script>
+/* ilhas de uma só cor: o sentido é dado pela seta */
+island=function(len,s,extra=''){
+  const w=len*.72,fill=s?'style="fill:var(--isl)"':'class="cap"';
+  const arrow=s?`<path d="M${-13*s} -8L${15*s} 0L${-13*s} 8Z" style="fill:var(--arrow)"/>`:'';
+  return `<g ${extra}><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="12" ${fill}/>${arrow}</g>`;
+};
+
+/* fácil e difícil */
+const dif=document.createElement('select');
+dif.innerHTML='<option value="easy">Fácil: cargas marcadas</option><option value="hard">Difícil: sem marcas</option>';
+$('restart').before(dif);
+dif.onchange=()=>{dif.blur();draw()};
+const drawBase=draw;
+draw=function(){
+  drawBase();
+  const list=defects();
+  document.querySelectorAll('#svg .defect').forEach((c,k)=>{
+    const q=state(list[k]).net,label=c.nextElementSibling;
+    if(dif.value==='easy'){
+      c.setAttribute('r',23);
+      label.textContent=(q>0?'+':'−')+Math.abs(q)+'Q';
+      label.setAttribute('font-size',19);
+      label.setAttribute('y',G.V[list[k]].y+7);
+    }else{
+      c.removeAttribute('class');c.setAttribute('r',7);c.style.fill='var(--mute)';
+      label.remove();
+    }
+  });
+  if(dif.value==='hard')
+    document.querySelectorAll('#svg rect[fill="none"]').forEach(r=>r.style.stroke='var(--ink)');
+};
+
+/* reparo: o número de cargas erradas cresce com a fase */
+const newBase=newGame;
+newGame=function(){
+  newBase();
+  if(mode!=='fases')return;
+  const inner=G.E.map((_,i)=>i).filter(i=>[G.E[i].a,G.E[i].b].some(u=>G.V[u].adj.length===G.V[u].want));
+  G.s=[...G.sol];G.par=0;
+  const goal=2+2*phase;
+  for(const i of shuffle(inner)){
+    const before=defects().length;
+    if(before>=goal)break;
+    G.s[i]*=-1;
+    if(defects().length>before)G.par++;else G.s[i]*=-1;
+  }
+  draw();
+};
+
+pages[1]=`<h2>As regras do gelo</h2>
+<p>Cada seta soma <b>+Q</b> no vértice para onde aponta e <b>−Q</b> no vértice de onde sai. A regra é deixar a carga total o menor possível:</p>
+<p><b>3 ilhas</b> (kagome): ±Q é permitido; ±3Q é erro.<br>
+<b>4 ilhas</b> (quadrada): 0 é permitido; ±2Q e ±4Q são erros.<br>
+<b>6 ilhas</b> (triangular): 0 é permitido; o resto é erro.</p>
+<p>No modo fácil, os erros aparecem em amarelo. No difícil, você precisa encontrá-los. Os vértices incompletos da borda são livres.</p>`;
+reset();
+</script>
 </body>
 </html>
