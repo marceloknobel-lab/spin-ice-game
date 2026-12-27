@@ -1,80 +1,95 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spin Ice</title>
 <style>
-:root{--bg:#eef1f8;--card:#fff;--ink:#172033;--mute:#8791a8;--line:#cbd3e4;--up:#2563eb;--dn:#e11d63;--warn:#f59e0b}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b0f1a;--card:#141b2d;--ink:#e8edf8;--mute:#8490ab;--line:#2c3652;--up:#38bdf8;--dn:#fb4f8b;--warn:#fbbf24}}
+:root{--bg:#eef1f8;--card:#fff;--ink:#172033;--mute:#69738c;--line:#cbd3e4;--accent:#2563eb}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b0f1a;--card:#141b2d;--ink:#e8edf8;--mute:#8d99b5;--line:#2c3652}}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;justify-content:center;padding:14px}
-main{width:100%;max-width:760px}
+main{width:100%;max-width:780px}
 h1{margin:0 0 10px;font-weight:800;letter-spacing:.18em;font-size:1.3rem}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
 button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
-button.on{background:var(--up);border-color:var(--up);color:#fff}
-#board{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+#board{position:relative;background:#fff;color:#172033;border:1px solid var(--line);border-radius:20px;overflow:hidden}
 svg{display:block;width:100%;height:68vh;touch-action:manipulation}
-#over{position:absolute;inset:0;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0009;color:#fff;text-align:center;padding:20px;font-size:1.3rem}
+#over{position:absolute;inset:0;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000a;color:#fff;text-align:center;padding:20px;font-size:1.3rem}
 #info{font-weight:600}
 #help{color:var(--mute);font-size:.9rem}
-.cap{fill:var(--line);opacity:.35}
+.cap{fill:#cbd3e4;opacity:.45}
 .hit{fill:transparent;cursor:pointer}
-.defect{fill:var(--warn);filter:drop-shadow(0 0 10px var(--warn))}
+dialog{max-width:520px;width:92%;border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--card);color:var(--ink);line-height:1.5}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:1.2rem}
+#gain{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:2.2rem;font-weight:800;color:var(--accent);pointer-events:none;opacity:0}
 </style>
 </head>
 <body>
 <main>
 <h1>SPIN ICE</h1>
 <div class="bar" id="modes">
-  <button data-m="fases">Fases: reparo</button>
-  <button data-m="queda">Queda</button>
-  <button data-m="duelo">Duelo</button>
+  <button data-m="repair">Repair</button>
+  <button data-m="fall">Falling spins</button>
+  <button data-m="duel">Duel</button>
+  <button id="how">How to play ?</button>
 </div>
 <div class="bar">
   <select id="lat">
-    <option value="kagome">Kagome (hexágonos)</option>
-    <option value="square">Quadrada</option>
-    <option value="tri">Triangular</option>
-    <option value="shakti">Shakti</option>
+    <option value="kagome">Kagome (hexagons)</option><option value="square">Square</option>
+    <option value="tri">Triangular</option><option value="shakti">Shakti</option>
   </select>
   <select id="size">
-    <option value="3">Tamanho 3</option><option value="4">Tamanho 4</option>
-    <option value="5">Tamanho 5</option><option value="6">Tamanho 6</option>
-    <option value="7">Tamanho 7</option>
+    <option value="3">Size 3</option><option value="4">Size 4</option><option value="5">Size 5</option>
+    <option value="6">Size 6</option><option value="7">Size 7</option>
+  </select>
+  <select id="dif">
+    <option value="easy">Easy: charges shown</option><option value="hard">Hard: no marks</option>
   </select>
   <select id="foe">
-    <option value="cpu">Contra o computador</option>
-    <option value="two">Dois jogadores</option>
+    <option value="cpu">Vs computer</option><option value="two">Two players</option>
   </select>
-  <button id="restart">Reiniciar</button>
+  <label id="strBox"><input type="checkbox" id="str" checked> Dirac strings</label>
+  <button id="restart">Restart</button>
 </div>
 <div class="bar" id="info"></div>
 <div id="board"><svg id="svg"></svg><div id="over"></div></div>
 <div class="bar" id="pad" style="margin-top:10px;justify-content:center">
-  <button data-a="left">◀</button><button data-a="flip">⇄ Inverter</button>
-  <button data-a="right">▶</button><button data-a="drop">▼ Soltar</button>
-  <button data-a="pause">Pausa</button>
+  <button data-a="left">◀</button><button data-a="flip">⇄ Flip</button>
+  <button data-a="right">▶</button><button data-a="drop">▼ Drop</button>
+  <button data-a="pause">Pause</button>
 </div>
-<div class="bar"><button id="hint">Dica</button></div>
+<div class="bar" id="duelpad" style="margin-top:10px;justify-content:center">
+  <button id="dflip">⇄ Flip spin</button><button id="dok">✓ Confirm</button>
+</div>
+<div class="bar"><button id="hint">Hint</button></div>
 <p id="help"></p>
 </main>
+<dialog id="tut">
+  <div id="tutText"></div>
+  <div class="bar" style="justify-content:space-between;margin:14px 0 0">
+    <button id="tutBack">Back</button><span id="tutNum"></span><button id="tutNext">Next</button>
+  </div>
+</dialog>
+<div id="gain"></div>
 <script>
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.floor(Math.random()*n);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-let mode='fases',G,phase=1,score=0,wins=[0,0];
+let mode='repair',G,phase=1,score=0,wins=[0,0];
 
-/* ---------- redes ---------- */
+/* ---------- lattices ---------- */
 function build(type,n){
   const V=[],E=[],ids={},seen={};
   const v=(x,y,want)=>{const k=Math.round(x)+','+Math.round(y);
     if(!(k in ids)){ids[k]=V.length;V.push({x,y,want,adj:[]})}return ids[k]};
-  const e=(a,b)=>{const k=Math.min(a,b)+'-'+Math.max(a,b);if(seen[k])return;seen[k]=1;
+  const e=(a,b,extra)=>{const k=Math.min(a,b)+'-'+Math.max(a,b);if(seen[k])return;seen[k]=1;
     const A=V[a],B=V[b];
     if(B.x<A.x-1||(Math.abs(A.x-B.x)<=1&&B.y<A.y))[a,b]=[b,a];
-    V[a].adj.push(E.length);V[b].adj.push(E.length);E.push({a,b})};
+    V[a].adj.push(E.length);V[b].adj.push(E.length);E.push({a,b,...extra})};
   const R=100,h=R*Math.sqrt(3)/2;
   if(type==='kagome'){
     for(let r=0;r<n;r++)for(let c=0;c<n;c++){
@@ -102,7 +117,7 @@ function build(type,n){
       if((i+j)%2===0){e(p(x-1,y),c);e(c,p(x+1,y));}else{e(p(x,y-1),c);e(c,p(x,y+1));}
     }
   }
-  /* plaquetas: percorre o grafo plano */
+  /* plaquettes */
   const other=(i,u)=>E[i].a===u?E[i].b:E[i].a;
   const ang=(u,i)=>{const w=V[other(i,u)];return Math.atan2(w.y-V[u].y,w.x-V[u].x)};
   V.forEach((p,u)=>p.adj.sort((i,j)=>ang(u,i)-ang(u,j)));
@@ -117,22 +132,43 @@ function build(type,n){
     if(f.length)F.push({f,area:Math.abs(area)});
   }));
   F.sort((a,b)=>b.area-a.area);F.shift();
+
+  /* boundary islands: every vertex gets its full number of neighbours */
+  const xs=V.map(p=>p.x),ys=V.map(p=>p.y);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const L=type==='shakti'?90:100,inner=V.length;
+  for(let u=0;u<inner;u++){
+    const p=V[u];if(p.adj.length>=p.want)continue;
+    const have=p.adj.map(i=>(Math.round(ang(u,i)*180/Math.PI)+360)%360);
+    let dirs;
+    if(type==='kagome')dirs=[0,120,240].map(d=>(have[0]+d)%360);
+    else if(type==='square')dirs=[0,90,180,270];
+    else if(type==='tri')dirs=[0,60,120,180,240,300];
+    else{dirs=[];if(p.x-x0<1)dirs.push(180);if(x1-p.x<1)dirs.push(0);
+      if(p.y-y0<1)dirs.push(270);if(y1-p.y<1)dirs.push(90);}
+    for(const d of dirs){
+      if(have.some(a=>Math.abs((a-d+540)%360-180)<10))continue;
+      const g=V.length,t=d*Math.PI/180;
+      V.push({x:p.x+L*Math.cos(t),y:p.y+L*Math.sin(t),want:0,adj:[]});
+      e(u,g,{stub:true,inner:u});
+    }
+  }
   return {V,E,F:F.map(o=>o.f),s:E.map(()=>0)};
 }
 
-/* ---------- regras do gelo ---------- */
+/* ---------- ice rules ---------- */
 function state(u){
   let net=0,empty=0;
   for(const i of G.V[u].adj){const s=G.s[i];if(!s)empty++;else net+=G.E[i].b===u?s:-s;}
   return {net,empty};
 }
 function defect(u){
-  const p=G.V[u];if(p.adj.length!==p.want)return false; /* bordas são livres */
+  const p=G.V[u];if(!p.want)return false;
   const {net,empty}=state(u);return Math.abs(net)-empty>p.want%2;
 }
 const defects=()=>G.V.map((_,u)=>u).filter(defect);
 
-/* configuração válida sorteada (circuito de Euler) */
+/* random valid configuration (Euler circuit) */
 function fillValid(){
   const N=G.V.length,adj=Array.from({length:N+1},()=>[]),links=[];
   const link=(a,b,e)=>{adj[a].push(links.length);adj[b].push(links.length);links.push({a,b,e})};
@@ -152,77 +188,89 @@ function fillValid(){
   }
 }
 
-/* ---------- partidas ---------- */
+/* ---------- games ---------- */
 function newGame(){
   const type=$('lat').value;let n=+$('size').value;
-  if(mode!=='duelo')n=Math.min(7,n+Math.floor((phase-1)/2));
+  if(mode!=='duel')n=Math.min(7,n+Math.floor((phase-1)/2));
   G=build(type,n);G.over=false;G.moves=0;$('over').style.display='none';
-  if(mode==='fases'){
-    fillValid();G.sol=[...G.s];
-    const inner=G.E.map((_,i)=>i).filter(i=>[G.E[i].a,G.E[i].b].some(u=>G.V[u].adj.length===G.V[u].want));
-    G.par=Math.min(2+phase,inner.length);
-    do{G.s=[...G.sol];shuffle(inner).slice(0,G.par).forEach(i=>G.s[i]*=-1)}while(!defects().length);
+  if(mode==='repair'){
+    fillValid();G.sol=[...G.s];G.par=0;
+    for(const i of shuffle(G.E.map((_,i)=>i))){
+      const before=defects().length;
+      if(before>=2+2*phase)break;
+      G.s[i]*=-1;
+      if(defects().length>before)G.par++;else G.s[i]*=-1;
+    }
   }
-  if(mode==='queda'){
+  if(mode==='fall'){
     const cols={};
     G.E.forEach((ed,i)=>{const x=Math.round((G.V[ed.a].x+G.V[ed.b].x)/2);(cols[x]=cols[x]||[]).push(i)});
     G.cols=Object.keys(cols).sort((a,b)=>a-b).map(x=>({x:+x,list:cols[x].sort((i,j)=>mid(j).y-mid(i).y)}));
     G.col=Math.floor(G.cols.length/2);G.rings=0;G.goal=2+phase;G.charges=3;G.paused=false;spawn();
   }
-  if(mode==='duelo'){G.player=0;G.busy=false;}
+  if(mode==='duel'){G.player=0;G.busy=false;G.sel=null;}
   draw();
 }
+function reset(){phase=1;score=0;newGame()}
 function end(text,label,fn){
   G.over=true;const o=$('over');o.innerHTML='<div>'+text+'</div>';
   const b=document.createElement('button');b.textContent=label;b.onclick=fn;o.append(b);o.style.display='flex';
 }
 
-/* queda */
+/* falling spins */
 const target=c=>G.cols[c].list.find(i=>!G.s[i]);
-function spawn(){
-  G.t=0;G.dir=rnd(2)?1:-1;
-  if(target(G.col)===undefined)move(1);
-}
+function spawn(){G.t=0;G.dir=rnd(2)?1:-1;if(target(G.col)===undefined)move(1);}
 function move(d){
-  for(let k=1;k<=G.cols.length;k++){
-    const c=((G.col+d*k)%G.cols.length+G.cols.length)%G.cols.length;
+  const n=G.cols.length;
+  for(let k=1;k<=n;k++){
+    const c=((G.col+d*k)%n+n)%n;
     if(target(c)!==undefined){G.col=c;return}
   }
 }
 function clearFaces(){
   const full=G.F.filter(f=>f.every(([i])=>G.s[i]&&!defect(G.E[i].a)&&!defect(G.E[i].b)));
-  const out=new Set();
+  const out=new Set(),touched=new Set();
   full.forEach(f=>{
     const vortex=f.every(([i,d])=>G.s[i]*d===G.s[f[0][0]]*f[0][1]);
     score+=(vortex?300:100)*phase;if(vortex)G.charges++;G.rings++;
-    f.forEach(([i])=>out.add(i));
+    f.forEach(([i])=>{out.add(i);touched.add(G.E[i].a);touched.add(G.E[i].b)});
   });
   out.forEach(i=>G.s[i]=0);
+  /* boundary islands vanish when their vertex is cleared */
+  touched.forEach(u=>{
+    if(G.V[u].adj.every(j=>G.E[j].stub||!G.s[j]))G.V[u].adj.forEach(j=>{if(G.E[j].stub)G.s[j]=0});
+  });
 }
 function settle(){
   clearFaces();
-  if(G.rings>=G.goal)end('Fase '+phase+' concluída!','Próxima fase',()=>{phase++;newGame()});
-  else if(defects().length>=5)end('Monopolos demais!<br>'+score+' pontos','Jogar de novo',reset);
-  else if(G.s.every(s=>s))end('Rede cheia!<br>'+score+' pontos','Jogar de novo',reset);
+  if(G.rings>=G.goal)end('Level '+phase+' complete!','Next level',()=>{phase++;newGame()});
+  else if(defects().length>=5)end('Too many monopoles!<br>'+score+' points','Play again',reset);
+  else if(G.s.every(s=>s))end('Lattice full!<br>'+score+' points','Play again',reset);
 }
 function drop(){
   const i=target(G.col);if(i===undefined)return;
-  G.s[i]=G.dir;settle();if(!G.over)spawn();draw();
+  const ends=[G.E[i].a,G.E[i].b],before=ends.map(defect);
+  G.s[i]=G.dir;
+  if(ends.every((u,k)=>before[k]||!defect(u))){
+    let pts=10*phase;
+    ends.forEach(u=>{if(G.V[u].want&&!state(u).empty&&!defect(u))pts+=20*phase});
+    score+=pts;$('gain').textContent='+'+pts;
+    $('gain').animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-60px)'}],800);
+  }
+  settle();if(!G.over)spawn();draw();
 }
 
-/* duelo */
-function safe(i,d){
-  G.s[i]=d;const ok=!defect(G.E[i].a)&&!defect(G.E[i].b);G.s[i]=0;return ok;
-}
+/* duel */
+function safe(i,d){G.s[i]=d;const ok=!defect(G.E[i].a)&&!defect(G.E[i].b);G.s[i]=0;return ok;}
 function safeMoves(){
   const m=[];G.s.forEach((s,i)=>{if(!s)for(const d of[1,-1])if(safe(i,d))m.push([i,d])});return m;
 }
-const names=()=>['Azul',$('foe').value==='cpu'?'Computador':'Vermelho'];
+const names=()=>['Player 1',$('foe').value==='cpu'?'Computer':'Player 2'];
 function play(i,d){
-  G.s[i]=d;
+  G.s[i]=d;G.sel=null;
   if(defects().length){
-    wins[1-G.player]++;end(names()[G.player]+' criou um monopolo!<br>Vitória: '+names()[1-G.player],'Nova partida',newGame);
-  }else if(G.s.every(s=>s))end('Empate: o gelo está completo!','Nova partida',newGame);
+    wins[1-G.player]++;end(names()[G.player]+' created a monopole!<br>Winner: '+names()[1-G.player],'New match',newGame);
+  }else if(G.s.every(s=>s))end('Draw: the ice is complete!','New match',newGame);
   else{
     G.player=1-G.player;
     if(G.player===1&&$('foe').value==='cpu'){
@@ -241,75 +289,95 @@ function cpu(){
   if(!best){const i=G.s.indexOf(0);best=[i,safe(i,1)?-1:1];}
   play(...best);
 }
+function flipSel(){if(G.sel&&!G.over){G.sel.d*=-1;draw()}}
+function confirmSel(){if(G.sel&&!G.over&&!G.busy)play(G.sel.i,G.sel.d)}
 
-/* ---------- desenho ---------- */
+/* ---------- drawing ---------- */
 function mid(i){const a=G.V[G.E[i].a],b=G.V[G.E[i].b];
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,ang:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI,
     len:Math.hypot(b.x-a.x,b.y-a.y)};}
-function island(len,s,extra=''){
-  const w=len*.72,fill=s?`style="fill:var(--${s>0?'up':'dn'})"`:'class="cap"';
+function island(len,s,color='#9aa3b5'){
+  const w=len*.72,fill=s?`fill="${color}"`:'class="cap"';
   const arrow=s?`<path d="M${-13*s} -8L${15*s} 0L${-13*s} 8Z" fill="#fff"/>`:'';
-  return `<g ${extra}><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="12" ${fill}/>${arrow}</g>`;
+  return `<rect x="${-w/2}" y="-12" width="${w}" height="24" rx="12" ${fill}/>${arrow}`;
 }
+const place_=m=>`translate(${m.x} ${m.y}) rotate(${m.ang})`;
 function draw(){
+  const easy=$('dif').value==='easy',strings=easy&&mode==='repair'&&$('str').checked;
   const xs=G.V.map(p=>p.x),ys=G.V.map(p=>p.y);
-  G.top=Math.min(...ys)-110;
-  const x0=Math.min(...xs)-60;
-  $('svg').setAttribute('viewBox',`${x0} ${G.top} ${Math.max(...xs)-x0+60} ${Math.max(...ys)-G.top+60}`);
-  let out='';
-  G.E.forEach((_,i)=>{const m=mid(i);
-    out+=`<g transform="translate(${m.x} ${m.y}) rotate(${m.ang})">${island(m.len,G.s[i])}
-      <rect class="hit" data-e="${i}" x="${-m.len*.4}" y="-20" width="${m.len*.8}" height="40"/></g>`;});
-  G.V.forEach((p,u)=>{
-    if(defect(u)){const q=state(u).net;
-      out+=`<circle class="defect" cx="${p.x}" cy="${p.y}" r="17"/><text x="${p.x}" y="${p.y+8}" text-anchor="middle" font-size="24" font-weight="800">${q>0?'+':'−'}</text>`;}
-    else out+=`<circle cx="${p.x}" cy="${p.y}" r="7" style="fill:var(--mute)"/>`;
+  G.top=Math.min(...ys)-90;
+  const x0=Math.min(...xs)-40;
+  $('svg').setAttribute('viewBox',`${x0} ${G.top} ${Math.max(...xs)-x0+40} ${Math.max(...ys)-G.top+40}`);
+  const grad=(id,c)=>`<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity=".95"/>
+    <stop offset=".45" stop-color="${c}" stop-opacity=".5"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+  let back=`<defs>${grad('pos','#2563eb')}${grad('neg','#e11d48')}</defs>`,lines='',islands='',nodes='';
+  G.E.forEach((ed,i)=>{
+    const m=mid(i),rev=strings&&G.s[i]!==G.sol[i];
+    if(rev){const a=G.V[ed.a],b=G.V[ed.b];
+      lines+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#111827" stroke-width="11" stroke-linecap="round"/>`;}
+    islands+=`<g transform="${place_(m)}">${island(m.len,G.s[i],rev?'#111827':undefined)}
+      <rect class="hit" data-e="${i}" x="${-m.len*.4}" y="-20" width="${m.len*.8}" height="40"/></g>`;
   });
-  if(mode==='queda'&&!G.over){
-    const i=target(G.col);
-    if(i!==undefined){const m=mid(i),ok=safe(i,G.dir);
-      out+=`<g transform="translate(${m.x} ${m.y}) rotate(${m.ang})" opacity=".45" pointer-events="none">${island(m.len,G.dir)}
-        <rect x="${-m.len*.42}" y="-18" width="${m.len*.84}" height="36" rx="18" fill="none" stroke-width="4" style="stroke:var(--${ok?'ink':'warn'})"/></g>
-        <g id="piece" pointer-events="none">${island(m.len,G.dir,`transform="rotate(${m.ang})"`)}</g>`;}
+  G.V.forEach((p,u)=>{
+    if(!p.want)return;
+    if(easy&&defect(u)){
+      const q=state(u).net,c=q>0?'#2563eb':'#e11d48';
+      back+=`<circle cx="${p.x}" cy="${p.y}" r="${60+12*Math.abs(q)}" fill="url(#${q>0?'pos':'neg'})"/>`;
+      nodes+=`<circle cx="${p.x}" cy="${p.y}" r="23" fill="${c}"/>
+        <text x="${p.x}" y="${p.y+7}" text-anchor="middle" font-size="19" font-weight="800" fill="#fff">${q>0?'+':'−'}${Math.abs(q)}Q</text>`;
+    }else nodes+=`<circle cx="${p.x}" cy="${p.y}" r="7" fill="#69738c"/>`;
+  });
+  let top='';
+  if(mode==='duel'&&G.sel){
+    const m=mid(G.sel.i);
+    top=`<g transform="${place_(m)}" pointer-events="none">${island(m.len,G.sel.d,'#f59e0b')}</g>`;
   }
-  $('svg').innerHTML=out;place();hud();
+  if(mode==='fall'&&!G.over){
+    const i=target(G.col);
+    if(i!==undefined){const m=mid(i),warn=easy&&!safe(i,G.dir);
+      top=`<g transform="${place_(m)}" opacity=".45" pointer-events="none">${island(m.len,G.dir,'#475169')}
+        <rect x="${-m.len*.42}" y="-18" width="${m.len*.84}" height="36" rx="18" fill="none" stroke-width="4" stroke="${warn?'#f59e0b':'#172033'}"/></g>
+        <g id="piece" pointer-events="none"><g transform="rotate(${m.ang})">${island(m.len,G.dir,'#475169')}</g></g>`;}
+  }
+  $('svg').innerHTML=back+`<g pointer-events="none">${lines}</g>`+islands+`<g pointer-events="none">${nodes}</g>`+top;
+  place();hud();
 }
 function place(){
   const p=$('piece');if(!p)return;
-  const m=mid(target(G.col)),y0=G.top+40;
+  const m=mid(target(G.col)),y0=G.top+30;
   p.setAttribute('transform',`translate(${m.x} ${y0+(m.y-y0)*G.t})`);
 }
 function hud(){
   const d=defects().length;
-  $('info').textContent=mode==='fases'?`Fase ${phase} · Monopolos: ${d} · Jogadas: ${G.moves} (meta ${G.par})`
-    :mode==='queda'?`Fase ${phase} · ${score} pts · Anéis ${G.rings}/${G.goal} · Monopolos ${d}/5 · Inversões ${G.charges}`
-    :`Vez: ${names()[G.player]} · Placar ${wins[0]} × ${wins[1]}`;
+  $('info').textContent=mode==='repair'?`Level ${phase} · Monopoles: ${d} · Moves: ${G.moves} (target ${G.par})`
+    :mode==='fall'?`Level ${phase} · ${score} pts · Rings ${G.rings}/${G.goal} · Monopoles ${d}/5 · Flips ${G.charges}`
+    :`Turn: ${names()[G.player]}${G.sel?' · flip if you like, then confirm':''} · Score ${wins[0]} × ${wins[1]}`;
   $('help').textContent={
-    fases:'Clique nas nanoilhas para inverter o spin até eliminar todos os monopolos.',
-    queda:'Setas: mover e inverter. Espaço: soltar. P: pausa. Plaquetas completas e sem monopolos desaparecem; um vórtice vale o triplo e dá uma inversão. Clique numa ilha preenchida para gastar uma inversão.',
-    duelo:'Clique numa ilha vazia, do lado para onde a seta deve apontar. Quem criar um monopolo perde.'}[mode];
-  $('pad').style.display=mode==='queda'?'flex':'none';
-  $('hint').style.display=mode==='fases'?'':'none';
-  $('foe').style.display=mode==='duelo'?'':'none';
-  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+    repair:'Click the islands to flip their spins until no monopoles remain.',
+    fall:'Arrow keys: move and flip. Space: drop. P: pause. Click a filled island to spend a flip.',
+    duel:'Click an empty island, choose the direction (click it again or press Flip), then Confirm. Whoever creates a monopole loses.'}[mode];
+  $('pad').style.display=mode==='fall'?'flex':'none';
+  $('duelpad').style.display=mode==='duel'?'flex':'none';
+  $('dflip').disabled=$('dok').disabled=!(mode==='duel'&&G.sel);
+  $('hint').style.display=mode==='repair'?'':'none';
+  $('foe').style.display=mode==='duel'?'':'none';
+  $('strBox').style.display=mode==='repair'&&$('dif').value==='easy'?'':'none';
+  document.querySelectorAll('#modes button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
 }
 
-/* ---------- controles ---------- */
+/* ---------- controls ---------- */
 function flip(i){
-  G.s[i]*=-1;G.moves++;
-  if(!defects().length){
-    draw();end(`Gelo restaurado em ${G.moves} jogadas!`,'Próxima fase',()=>{phase++;newGame()});
-  }else draw();
+  G.s[i]*=-1;G.moves++;draw();
+  if(!defects().length)end(`Ice restored in ${G.moves} moves!`,'Next level',()=>{phase++;newGame()});
 }
 $('svg').onclick=ev=>{
   if(G.over)return;
   const i=ev.target.dataset.e===undefined?null:+ev.target.dataset.e;
-  const pt=new DOMPoint(ev.clientX,ev.clientY).matrixTransform($('svg').getScreenCTM().inverse());
-  if(mode==='fases'){if(i!==null)flip(i);}
-  else if(mode==='duelo'){
+  if(mode==='repair'){if(i!==null)flip(i);}
+  else if(mode==='duel'){
     if(i===null||G.s[i]||G.busy)return;
-    const m=mid(i),r=m.ang*Math.PI/180;
-    play(i,(pt.x-m.x)*Math.cos(r)+(pt.y-m.y)*Math.sin(r)>=0?1:-1);
+    if(G.sel&&G.sel.i===i)G.sel.d*=-1;else G.sel={i,d:1};
+    draw();
   }else{
     if(G.paused)return;
     if(i!==null&&G.s[i]){
@@ -317,6 +385,7 @@ $('svg').onclick=ev=>{
       G.charges--;G.s[i]*=-1;settle();
       if(!G.over&&target(G.col)===undefined)move(1);
     }else{
+      const pt=new DOMPoint(ev.clientX,ev.clientY).matrixTransform($('svg').getScreenCTM().inverse());
       let best=G.col,dist=Infinity;
       G.cols.forEach((c,k)=>{const d=Math.abs(c.x-pt.x);if(d<dist&&target(k)!==undefined){dist=d;best=k}});
       G.col=best;
@@ -325,7 +394,7 @@ $('svg').onclick=ev=>{
   }
 };
 function act(a){
-  if(mode!=='queda'||G.over)return;
+  if(mode!=='fall'||G.over)return;
   if(a==='pause'){G.paused=!G.paused;return}
   if(G.paused)return;
   if(a==='left')move(-1);
@@ -335,168 +404,172 @@ function act(a){
   draw();
 }
 document.onkeydown=ev=>{
+  if($('tut').open)return;
+  if(mode==='duel'){
+    if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(ev.key)){ev.preventDefault();flipSel()}
+    if(ev.key==='Enter'){ev.preventDefault();confirmSel()}
+    return;
+  }
   const a={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'flip',ArrowDown:'down',' ':'drop',p:'pause'}[ev.key];
-  if(!a||mode!=='queda')return;
+  if(!a||mode!=='fall')return;
   ev.preventDefault();
   if(a==='down'){if(!G.over&&!G.paused)G.t=Math.min(1,G.t+.12);}else act(a);
 };
 $('pad').onclick=ev=>{if(ev.target.dataset.a){act(ev.target.dataset.a);ev.target.blur()}};
+$('dflip').onclick=()=>{$('dflip').blur();flipSel()};
+$('dok').onclick=()=>{$('dok').blur();confirmSel()};
 $('hint').onclick=()=>{
   if(G.over)return;
   const wrong=G.s.map((_,i)=>i).filter(i=>G.s[i]!==G.sol[i]);
-  if(wrong.length){G.moves++;flip(wrong[rnd(wrong.length)])}
+  if(wrong.length)flip(wrong[rnd(wrong.length)]);
 };
-function reset(){phase=1;score=0;newGame()}
-$('modes').onclick=ev=>{if(ev.target.dataset.m){mode=ev.target.dataset.m;reset()}};
+$('modes').onclick=ev=>{if(ev.target.dataset.m){ev.target.blur();mode=ev.target.dataset.m;reset()}};
 ['lat','size','foe'].forEach(id=>$(id).onchange=()=>{$(id).blur();reset()});
-$('restart').onclick=reset;
+$('dif').onchange=$('str').onchange=ev=>{ev.target.blur();draw()};
+$('restart').onclick=()=>{$('restart').blur();reset()};
+
+/* ---------- tutorial ---------- */
+const pages=[
+`<h2>The ice rule</h2>
+<p>Each arrowhead adds <b>+Q</b> to a vertex and each tail adds <b>−Q</b>. At every vertex, keep the arrows in and out as balanced as possible:</p>
+<p><b>Kagome</b> (3 islands): 2 in and 1 out, or 1 in and 2 out (±Q).<br>
+<b>Square</b> (4 islands): 2 in and 2 out.<br>
+<b>Triangular</b> (6 islands): 3 in and 3 out.<br>
+<b>Shakti</b> (2, 3 or 4 islands): the same balance.</p>
+<p>Breaking the rule creates a <b>monopole</b>. In easy mode it glows blue (positive) or red (negative).</p>`,
+`<h2>What is artificial spin ice?</h2>
+<p>An array of elongated nanomagnets made by lithography. Because of its shape, each island behaves like a tiny bar magnet pointing one of two ways along its axis: the arrow in the game.</p>
+<p>The name comes from water ice and from magnetic crystals called spin ices, where similar local rules allow a huge number of arrangements.</p>`,
+`<h2>Repair and Duel</h2>
+<p><b>Repair:</b> some spins were flipped. Click islands until no monopoles remain. <b>Dirac strings</b> (black) show the flipped islands.</p>
+<p><b>Duel:</b> click an empty island, choose the direction and confirm. Whoever creates a monopole loses.</p>`,
+`<h2>Falling spins</h2>
+<p>Pick a column (◀ ▶) and a direction (⇄), then drop (▼).</p>
+<p><b>Points</b> (times the level): spin placed safely 10; vertex completed +20; full plaquette 100; vortex (arrows circling) 300 and an extra flip.</p>
+<p>Full plaquettes without monopoles disappear. At 5 monopoles the game ends.</p>`];
+let page=0,wasPaused=false;
+function showPage(){
+  $('tutText').innerHTML=pages[page];
+  $('tutNum').textContent=(page+1)+' / '+pages.length;
+  $('tutBack').disabled=!page;
+  $('tutNext').textContent=page===pages.length-1?'Play':'Next';
+}
+function openTutorial(){page=0;showPage();wasPaused=G.paused;G.paused=true;$('tut').showModal();}
+$('tutBack').onclick=()=>{page--;showPage()};
+$('tutNext').onclick=()=>{if(page<pages.length-1){page++;showPage()}else $('tut').close()};
+$('tut').onclose=()=>{G.paused=wasPaused};
+$('how').onclick=()=>{$('how').blur();openTutorial()};
 
 let last=0;
 function loop(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(mode==='queda'&&!G.over&&!G.paused){
+  if(mode==='fall'&&!G.over&&!G.paused){
     G.t+=dt/Math.max(2,8-phase*.6);
     if(G.t>=1)drop();else place();
   }
   requestAnimationFrame(loop);
 }
 reset();requestAnimationFrame(loop);
-</script>
-<style>
-dialog{max-width:520px;width:92%;border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--card);color:var(--ink);line-height:1.5}
-dialog::backdrop{background:#000a}
-dialog h2{margin:0 0 8px;font-size:1.2rem}
-#gain{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:2.2rem;font-weight:800;color:var(--up);pointer-events:none;opacity:0}
-</style>
-<dialog id="tut">
-  <div id="tutText"></div>
-  <div class="bar" style="justify-content:space-between;margin:14px 0 0">
-    <button id="tutBack">Voltar</button><span id="tutNum"></span><button id="tutNext">Avançar</button>
-  </div>
-</dialog>
-<div id="gain"></div>
-<script>
-/* ---------- pontos por peça ---------- */
-const dropBase=drop;
-drop=function(){
-  const i=target(G.col);if(i===undefined)return;
-  const ends=[G.E[i].a,G.E[i].b],before=ends.map(defect);
-  G.s[i]=G.dir;
-  let pts=0;
-  if(ends.every((u,k)=>before[k]||!defect(u))){   /* não criou monopolo */
-    pts=10*phase;
-    ends.forEach(u=>{
-      if(G.V[u].adj.length===G.V[u].want&&!state(u).empty&&!defect(u))pts+=20*phase;
-    });
-  }
-  G.s[i]=0;score+=pts;
-  if(pts){
-    $('gain').textContent='+'+pts;
-    $('gain').animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-60px)'}],800);
-  }
-  dropBase();
-};
-
-/* ---------- tutorial ---------- */
-const pages=[
-`<h2>O que é gelo de spin artificial?</h2>
-<p>É uma rede de ilhas magnéticas alongadas, com centenas de nanômetros, fabricadas por litografia. Por causa da forma, cada ilha se comporta como um pequeno ímã que só aponta em um de dois sentidos ao longo do seu eixo: a seta do jogo.</p>
-<p>O nome vem do gelo de água e de cristais magnéticos (os "gelos de spin"), em que regras locais parecidas permitem um número enorme de arranjos.</p>`,
-`<h2>As regras do gelo</h2>
-<p>Em cada vértice, as setas que entram e saem devem ficar o mais equilibradas possível:</p>
-<p><b>Kagome:</b> 2 entram e 1 sai, ou o contrário.<br>
-<b>Quadrada:</b> 2 entram e 2 saem.<br>
-<b>Triangular:</b> 3 entram e 3 saem.<br>
-<b>Shakti:</b> a mesma ideia, com 2, 3 ou 4 ilhas por vértice.</p>
-<p>Quando a regra é violada, surge um <b>monopolo</b> (círculo amarelo, + ou −): um acúmulo de "carga magnética". Os vértices incompletos da borda são livres.</p>`,
-`<h2>Fases e Duelo</h2>
-<p><b>Fases:</b> a rede começa com alguns spins invertidos. Clique nas ilhas até eliminar todos os monopolos, de preferência dentro da meta de jogadas.</p>
-<p><b>Duelo:</b> cada jogador coloca uma seta, clicando na ilha do lado para onde ela deve apontar. Quem criar um monopolo perde.</p>`,
-`<h2>Queda</h2>
-<p>Escolha a coluna (◀ ▶), o sentido (⇄) e solte (▼).</p>
-<p><b>Pontos</b> (multiplicados pelo número da fase):<br>
-peça sem criar monopolo: 10<br>
-vértice completado corretamente: +20<br>
-plaqueta completa: 100<br>
-vórtice (setas girando em círculo): 300 e uma inversão extra</p>
-<p>Plaquetas completas e sem monopolos desaparecem. Com 5 monopolos, o jogo acaba.</p>`];
-let page=0,wasPaused=false;
-function showPage(){
-  $('tutText').innerHTML=pages[page];
-  $('tutNum').textContent=(page+1)+' / '+pages.length;
-  $('tutBack').disabled=!page;
-  $('tutNext').textContent=page===pages.length-1?'Jogar':'Avançar';
-}
-function openTutorial(){page=0;showPage();wasPaused=G.paused;G.paused=true;$('tut').showModal();}
-$('tutBack').onclick=()=>{page--;showPage()};
-$('tutNext').onclick=()=>{if(page<pages.length-1){page++;showPage()}else $('tut').close()};
-$('tut').onclose=()=>{G.paused=wasPaused};
-const how=document.createElement('button');
-how.textContent='? Como jogar';how.onclick=()=>{how.blur();openTutorial()};
-$('modes').append(how);
-try{if(!localStorage.getItem('spinice-tut')){openTutorial();localStorage.setItem('spinice-tut','1')}}
+try{if(!localStorage.getItem('spinice-en')){openTutorial();localStorage.setItem('spinice-en','1')}}
 catch(e){openTutorial()}
 </script>
-<style>
-:root{--isl:#475169;--arrow:#fff;--warn:#facc15}
-@media(prefers-color-scheme:dark){:root{--isl:#c5cee0;--arrow:#141b2d;--warn:#facc15}}
-</style>
+<style>#strBox{display:none!important}</style>
 <script>
-/* ilhas de uma só cor: o sentido é dado pela seta */
-island=function(len,s,extra=''){
-  const w=len*.72,fill=s?'style="fill:var(--isl)"':'class="cap"';
-  const arrow=s?`<path d="M${-13*s} -8L${15*s} 0L${-13*s} 8Z" style="fill:var(--arrow)"/>`:'';
-  return `<g ${extra}><rect x="${-w/2}" y="-12" width="${w}" height="24" rx="12" ${fill}/>${arrow}</g>`;
-};
+$('str').checked=false;   /* turns off the old strings */
 
-/* fácil e difícil */
-const dif=document.createElement('select');
-dif.innerHTML='<option value="easy">Fácil: cargas marcadas</option><option value="hard">Difícil: sem marcas</option>';
-$('restart').before(dif);
-dif.onchange=()=>{dif.blur();draw()};
-const drawBase=draw;
-draw=function(){
-  drawBase();
-  const list=defects();
-  document.querySelectorAll('#svg .defect').forEach((c,k)=>{
-    const q=state(list[k]).net,label=c.nextElementSibling;
-    if(dif.value==='easy'){
-      c.setAttribute('r',23);
-      label.textContent=(q>0?'+':'−')+Math.abs(q)+'Q';
-      label.setAttribute('font-size',19);
-      label.setAttribute('y',G.V[list[k]].y+7);
-    }else{
-      c.removeAttribute('class');c.setAttribute('r',7);c.style.fill='var(--mute)';
-      label.remove();
+/* Repair puzzles: long head-to-tail chains, so the two monopoles end up far apart */
+function makeStrings(){
+  G.s=[...G.sol];
+  const busy=new Set(),real=u=>G.V[u].want>0,maxLen=5+phase;
+  const far=(a,b)=>Math.hypot(G.V[a].x-G.V[b].x,G.V[a].y-G.V[b].y);
+  let made=0,total=0;
+  const add=minLen=>{
+    for(const u of shuffle(G.V.map((_,u)=>u).filter(real))){
+      if(made>=1+phase)break;
+      if(busy.has(u)||(G.V[u].want%2&&state(u).net!==1))continue;
+      let best=null;
+      for(let t=0;t<60;t++){          /* try many walks, keep the farthest end */
+        const path=[],seen=new Set([u]);
+        let x=u;
+        while(path.length<maxLen){
+          const next=G.V[x].adj.map(i=>{
+            const e=G.E[i],w=e.a===x?e.b:e.a,follows=G.s[i]===(e.a===x?1:-1);
+            return follows&&real(w)&&!busy.has(w)&&!seen.has(w)?{i,w}:null;
+          }).filter(Boolean);
+          if(!next.length)break;
+          const {i,w}=next[rnd(next.length)];
+          path.push(i);seen.add(w);x=w;
+          const validEnd=!(G.V[x].want%2)||state(x).net===-1,d=far(u,x);
+          if(validEnd&&path.length>=minLen&&(minLen===1||d>190)&&(!best||d>best.d))
+            best={d,path:[...path],nodes:new Set(seen)};
+        }
+      }
+      if(!best)continue;
+      best.path.forEach(i=>G.s[i]*=-1);
+      best.nodes.forEach(v=>busy.add(v));
+      made++;total+=best.path.length;
     }
-  });
-  if(dif.value==='hard')
-    document.querySelectorAll('#svg rect[fill="none"]').forEach(r=>r.style.stroke='var(--ink)');
-};
-
-/* reparo: o número de cargas erradas cresce com a fase */
-const newBase=newGame;
+  };
+  add(3);
+  if(!made)add(1);   /* fallback for very small lattices */
+  G.par=total;
+  if(!made){G.s=G.E.map(()=>0);fillValid();G.sol=[...G.s];makeStrings();}
+}
+const baseGame=newGame;
 newGame=function(){
-  newBase();
-  if(mode!=='fases')return;
-  const inner=G.E.map((_,i)=>i).filter(i=>[G.E[i].a,G.E[i].b].some(u=>G.V[u].adj.length===G.V[u].want));
-  G.s=[...G.sol];G.par=0;
-  const goal=2+2*phase;
-  for(const i of shuffle(inner)){
-    const before=defects().length;
-    if(before>=goal)break;
-    G.s[i]*=-1;
-    if(defects().length>before)G.par++;else G.s[i]*=-1;
-  }
-  draw();
+  baseGame();
+  if(mode==='repair'){makeStrings();draw();}
 };
 
-pages[1]=`<h2>As regras do gelo</h2>
-<p>Cada seta soma <b>+Q</b> no vértice para onde aponta e <b>−Q</b> no vértice de onde sai. A regra é deixar a carga total o menor possível:</p>
-<p><b>3 ilhas</b> (kagome): ±Q é permitido; ±3Q é erro.<br>
-<b>4 ilhas</b> (quadrada): 0 é permitido; ±2Q e ±4Q são erros.<br>
-<b>6 ilhas</b> (triangular): 0 é permitido; o resto é erro.</p>
-<p>No modo fácil, os erros aparecem em amarelo. No difícil, você precisa encontrá-los. Os vértices incompletos da borda são livres.</p>`;
+/* a string = overturned spins, head to tail, from a negative to a positive monopole */
+function diracStrings(){
+  const mons=defects(),used=new Set(),taken={},out=[];
+  const size=u=>Math.max(1,(Math.abs(state(u).net)-G.V[u].want%2)/2);
+  for(const s of mons.filter(u=>state(u).net<0)){
+    for(let k=0;k<size(s);k++){
+      const queue=[[s,[]]],seen=new Set([s]);
+      let found=null;
+      while(queue.length&&!found){
+        const [x,path]=queue.shift();
+        for(const i of G.V[x].adj){
+          const e=G.E[i],w=e.a===x?e.b:e.a;
+          if(used.has(i)||seen.has(w)||G.s[i]===G.sol[i]||G.s[i]!==(e.a===x?1:-1))continue;
+          seen.add(w);
+          const p=[...path,i];
+          if(mons.includes(w)&&state(w).net>0&&(taken[w]||0)<size(w)){found={w,p};break;}
+          queue.push([w,p]);
+        }
+      }
+      if(!found)break;
+      taken[found.w]=(taken[found.w]||0)+1;
+      found.p.forEach(i=>{used.add(i);out.push(i)});
+    }
+  }
+  return out;
+}
+
+const drawOld=draw;
+draw=function(){
+  drawOld();
+  const svg=$('svg');let under='';
+
+  /* kagome lattice: join the centres of the islands around each vertex */
+  if($('lat').value==='kagome')G.V.forEach(v=>{
+    if(!v.want)return;
+    const pts=v.adj.map(i=>{const m=mid(i);return m.x+','+m.y}).join(' ');
+    under+=`<polygon points="${pts}" fill="none" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 6"/>`;
+  });
+
+  if(mode==='repair'&&$('dif').value==='easy')diracStrings().forEach(i=>{
+    const a=G.V[G.E[i].a],b=G.V[G.E[i].b];
+    under+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#111827" stroke-width="11" stroke-linecap="round"/>`;
+    svg.querySelector(`[data-e="${i}"]`).parentNode.querySelector('rect').setAttribute('fill','#111827');
+  });
+
+  svg.querySelector(':scope > g').insertAdjacentHTML('beforebegin',`<g pointer-events="none">${under}</g>`);
+};
+pages[2]=pages[2].replace('<b>Dirac strings</b> (black) show the flipped islands.',
+  'A <b>Dirac string</b> (black) is a head-to-tail chain of overturned spins linking a negative monopole to a positive one.');
 reset();
 </script>
 </body>
